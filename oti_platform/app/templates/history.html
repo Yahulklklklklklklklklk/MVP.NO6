@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}查询历史 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="console-v2-page">
+  <div class="console-v2-hero">
+    <div>
+      <div class="console-v2-kicker">Query History</div>
+      <h1>查询历史</h1>
+      <p>回溯当前账号最近的威胁指标查询记录，支持查看查询内容、指标类型、结果数量与历史详情。</p>
+    </div>
+
+    <div class="console-v2-hero-actions">
+      <a href="/" class="console-v2-btn console-v2-btn-light">返回首页</a>
+    </div>
+  </div>
+
+  <div class="console-v2-stats">
+    <div class="console-v2-stat">
+      <span>当前用户</span>
+      <strong>{{ user.username }}</strong>
+      <p>当前登录账号</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>用户角色</span>
+      <strong>
+        {% if user.role == "admin" %}
+        管理员
+        {% elif user.role == "analyst" %}
+        分析员
+        {% else %}
+        {{ user.role }}
+        {% endif %}
+      </strong>
+      <p>当前账号权限类型</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>历史记录数</span>
+      <strong>{{ total if total is defined else histories|length }}</strong>
+      <p>当前账号查询记录</p>
+    </div>
+  </div>
+
+  <div class="console-v2-list-card">
+    <div class="console-v2-list-head">
+      <div>
+        <h2>最近查询记录</h2>
+        <p>默认按时间倒序显示，点击“查看详情”可查看当次查询快照与来源分析结果。</p>
+      </div>
+    </div>
+
+    {% if histories %}
+    <div class="console-v2-table-wrap">
+      <table class="console-v2-table">
+        <thead>
+          <tr>
+            <th>序号</th>
+            <th>查询内容</th>
+            <th>指标类型</th>
+            <th>结果数</th>
+            <th>查询时间</th>
+            <th class="console-v2-action-th">操作</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for item in histories %}
+          <tr>
+            <td>
+              <span class="console-v2-id">
+                #{{ item.display_index if item.display_index is defined else ((page - 1) * per_page + loop.index if page is defined and per_page is defined else loop.index) }}
+              </span>
+            </td>
+
+            <td>
+              <div class="console-v2-query-cell">
+                <div class="console-v2-query-icon">{{ item.query_text[:1]|upper }}</div>
+                <div>
+                  <strong>{{ item.query_text }}</strong>
+                  <span>威胁指标查询</span>
+                </div>
+              </div>
+            </td>
+
+            <td>
+              <span class="console-v2-badge console-v2-badge-info">{{ item.query_type }}</span>
+            </td>
+
+            <td>
+              <span class="console-v2-badge console-v2-badge-muted">{{ item.result_count }}</span>
+            </td>
+
+            <td>
+              <span class="console-v2-time">{{ item.queried_at_display if item.queried_at_display is defined else item.queried_at }}</span>
+            </td>
+
+            <td>
+              <a href="/history/{{ item.id }}" class="console-v2-mini-btn console-v2-mini-primary">查看详情</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_pages is defined and total_pages > 1 %}
+    <div class="console-v2-pagination">
+      <div>第 {{ page }} / {{ total_pages }} 页，共 {{ total }} 条</div>
+
+      <div class="console-v2-page-actions">
+        <a href="/history?page=1" class="console-v2-page-btn">首页</a>
+
+        {% if has_prev %}
+        <a href="/history?page={{ prev_page }}" class="console-v2-page-btn">上一页</a>
+        {% else %}
+        <span class="console-v2-page-btn disabled">上一页</span>
+        {% endif %}
+
+        <span class="console-v2-page-current">{{ page }}</span>
+
+        {% if has_next %}
+        <a href="/history?page={{ next_page }}" class="console-v2-page-btn">下一页</a>
+        {% else %}
+        <span class="console-v2-page-btn disabled">下一页</span>
+        {% endif %}
+
+        <a href="/history?page={{ total_pages }}" class="console-v2-page-btn">末页</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="console-v2-empty">
+      <strong>当前暂无查询历史记录</strong>
+      <p>返回首页输入 IP、域名、URL、Hash、邮箱或文件名后即可生成查询历史。</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

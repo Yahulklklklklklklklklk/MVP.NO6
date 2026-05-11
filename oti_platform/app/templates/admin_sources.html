@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}情报源管理 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="source-v2-page">
+  <div class="source-v2-hero">
+    <div>
+      <div class="source-v2-kicker">Threat Intelligence Source Management</div>
+      <h1>情报源管理</h1>
+      <p>统一管理外部威胁情报源的启用状态、接入类型、认证密钥、查询优先级与健康状态。</p>
+    </div>
+
+    <div class="source-v2-hero-actions">
+      <a href="/" class="source-v2-btn source-v2-btn-light">返回首页</a>
+      <a href="/history" class="source-v2-btn source-v2-btn-primary">查询历史</a>
+    </div>
+  </div>
+
+  <div class="source-v2-stats">
+    <div class="source-v2-stat">
+      <span>情报源总数</span>
+      <strong>{{ sources|length if sources else 0 }}</strong>
+      <p>当前已配置的数据源</p>
+    </div>
+
+    <div class="source-v2-stat">
+      <span>启用中</span>
+      <strong>{{ enabled_count }}</strong>
+      <p>参与实时聚合查询</p>
+    </div>
+
+    <div class="source-v2-stat">
+      <span>禁用中</span>
+      <strong>{{ disabled_count }}</strong>
+      <p>暂不参与查询流程</p>
+    </div>
+  </div>
+
+  <details class="source-v2-add-card">
+    <summary>
+      <div>
+        <strong>新增情报源</strong>
+        <span>添加 AlienVault OTX、MISP、URLHaus、VirusTotal 等外部情报源配置</span>
+      </div>
+      <em>展开添加</em>
+    </summary>
+
+    <form class="source-v2-form" method="post" action="/admin/sources/add">
+      <div class="source-v2-form-grid">
+        <div class="source-v2-form-row">
+          <label>名称</label>
+          <input type="text" name="name" placeholder="例如：AlienVault OTX / MISP Community" required>
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>类型</label>
+          <select name="source_type" required>
+            <option value="alienvault_otx">alienvault_otx</option>
+            <option value="abuseipdb">abuseipdb</option>
+            <option value="urlhaus">urlhaus</option>
+            <option value="circl_hashlookup">circl_hashlookup</option>
+            <option value="malwarebazaar">malwarebazaar</option>
+            <option value="virustotal">virustotal</option>
+            <option value="mock_feed">mock_feed</option>
+            <option value="misp">misp</option>
+          </select>
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>Base URL</label>
+          <input type="text" name="base_url" placeholder="可留空，系统将使用默认地址">
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>API Key / Auth-Key</label>
+          <input type="password" name="api_key" placeholder="无密钥可留空">
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>优先级</label>
+          <input type="number" name="priority" value="100" min="1">
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>超时时间（秒）</label>
+          <input type="number" name="timeout_seconds" value="8" min="1">
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>重试次数</label>
+          <input type="number" name="retry_times" value="0" min="0">
+        </div>
+
+        <div class="source-v2-form-row">
+          <label>是否启用</label>
+          <select name="enabled">
+            <option value="true">启用</option>
+            <option value="false">禁用</option>
+          </select>
+        </div>
+
+        <div class="source-v2-form-row source-v2-form-full">
+          <label>备注</label>
+          <textarea name="remark" rows="3" placeholder="例如：MISP 社区源，需配置 Auth-Key 后启用"></textarea>
+        </div>
+      </div>
+
+      <div class="source-v2-form-actions">
+        <button type="submit" class="source-v2-btn source-v2-btn-primary">添加情报源</button>
+      </div>
+    </form>
+  </details>
+
+  <div class="source-v2-list-card">
+    <div class="source-v2-list-head">
+      <div>
+        <h2>已配置情报源</h2>
+        <p>默认展示关键参数，点击“编辑”后展开完整配置表单。</p>
+      </div>
+    </div>
+
+    {% if sources %}
+    <div class="source-v2-list">
+      {% for item in sources %}
+      <div class="source-v2-item">
+        <div class="source-v2-item-main">
+          <div class="source-v2-item-top">
+            <div class="source-v2-title-wrap">
+              <div class="source-v2-icon">{{ item.name[:1]|upper }}</div>
+
+              <div>
+                <div class="source-v2-name">{{ item.name }}</div>
+                <div class="source-v2-type">{{ item.source_type }}</div>
+              </div>
+            </div>
+
+            <div class="source-v2-top-right">
+              {% if item.enabled %}
+              <span class="source-v2-badge source-v2-badge-success">启用</span>
+              {% else %}
+              <span class="source-v2-badge source-v2-badge-muted">禁用</span>
+              {% endif %}
+
+              <form method="post" action="/admin/sources/{{ item.id }}/toggle">
+                {% if item.enabled %}
+                <button type="submit" class="source-v2-mini-btn source-v2-mini-warn">禁用</button>
+                {% else %}
+                <button type="submit" class="source-v2-mini-btn source-v2-mini-primary">启用</button>
+                {% endif %}
+              </form>
+
+              <button type="button" class="source-v2-mini-btn source-v2-mini-normal" onclick="toggleEditSource('{{ item.id }}')">
+                编辑
+              </button>
+
+              <form method="post" action="/admin/sources/{{ item.id }}/delete" onsubmit="return confirm('确认删除情报源 {{ item.name }} 吗？');">
+                <button type="submit" class="source-v2-mini-btn source-v2-mini-danger">删除</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="source-v2-meta-line">
+            <span>#{{ item.id }}</span>
+            <span>优先级 {{ item.priority if item.priority is defined else 100 }}</span>
+            <span>超时 {{ item.timeout_seconds if item.timeout_seconds is defined else 8 }} 秒</span>
+            <span>重试 {{ item.retry_times if item.retry_times is defined else 0 }} 次</span>
+            <span>API Key：{{ "已配置" if item.api_key else "未配置" }}</span>
+
+            {% set status_text = item.last_status if item.last_status is defined and item.last_status else "unknown" %}
+            {% if status_text == "ok" %}
+            <span class="source-v2-status-ok">健康：ok</span>
+            {% elif status_text == "error" %}
+            <span class="source-v2-status-error">健康：error</span>
+            {% else %}
+            <span>健康：{{ status_text }}</span>
+            {% endif %}
+          </div>
+
+          <div class="source-v2-info-row">
+            <span>Base URL</span>
+            <strong>{{ item.base_url or "使用系统默认地址" }}</strong>
+          </div>
+
+          <div class="source-v2-info-row source-v2-remark-row">
+            <span>备注</span>
+            <strong>{{ item.remark if item.remark is defined and item.remark else "-" }}</strong>
+          </div>
+        </div>
+
+        <div id="edit-source-{{ item.id }}" class="source-v2-edit hidden">
+          <form class="source-v2-form" method="post" action="/admin/sources/{{ item.id }}/update">
+            <div class="source-v2-form-grid">
+              <div class="source-v2-form-row">
+                <label>名称</label>
+                <input type="text" name="name" value="{{ item.name }}" required>
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>类型</label>
+                <select name="source_type" required>
+                  <option value="alienvault_otx" {% if item.source_type == "alienvault_otx" %}selected{% endif %}>alienvault_otx</option>
+                  <option value="abuseipdb" {% if item.source_type == "abuseipdb" %}selected{% endif %}>abuseipdb</option>
+                  <option value="urlhaus" {% if item.source_type == "urlhaus" %}selected{% endif %}>urlhaus</option>
+                  <option value="circl_hashlookup" {% if item.source_type == "circl_hashlookup" %}selected{% endif %}>circl_hashlookup</option>
+                  <option value="malwarebazaar" {% if item.source_type == "malwarebazaar" %}selected{% endif %}>malwarebazaar</option>
+                  <option value="virustotal" {% if item.source_type == "virustotal" %}selected{% endif %}>virustotal</option>
+                  <option value="mock_feed" {% if item.source_type == "mock_feed" %}selected{% endif %}>mock_feed</option>
+                  <option value="misp" {% if item.source_type == "misp" %}selected{% endif %}>misp</option>
+                </select>
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>Base URL</label>
+                <input type="text" name="base_url" value="{{ item.base_url or '' }}" placeholder="可留空">
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>API Key / Auth-Key</label>
+                <input type="password" name="api_key" value="{{ item.api_key or '' }}" placeholder="无密钥可留空">
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>优先级</label>
+                <input type="number" name="priority" value="{{ item.priority if item.priority is defined else 100 }}" min="1">
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>超时时间（秒）</label>
+                <input type="number" name="timeout_seconds" value="{{ item.timeout_seconds if item.timeout_seconds is defined else 8 }}" min="1">
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>重试次数</label>
+                <input type="number" name="retry_times" value="{{ item.retry_times if item.retry_times is defined else 0 }}" min="0">
+              </div>
+
+              <div class="source-v2-form-row">
+                <label>是否启用</label>
+                <select name="enabled">
+                  <option value="true" {% if item.enabled %}selected{% endif %}>启用</option>
+                  <option value="false" {% if not item.enabled %}selected{% endif %}>禁用</option>
+                </select>
+              </div>
+
+              <div class="source-v2-form-row source-v2-form-full">
+                <label>备注</label>
+                <textarea name="remark" rows="3">{{ item.remark if item.remark is defined and item.remark else "" }}</textarea>
+              </div>
+            </div>
+
+            <div class="source-v2-form-actions">
+              <button type="submit" class="source-v2-btn source-v2-btn-primary">保存修改</button>
+              <button type="button" class="source-v2-btn source-v2-btn-ghost" onclick="toggleEditSource('{{ item.id }}')">取消</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="source-v2-empty">
+      <strong>暂无情报源配置</strong>
+      <p>点击上方“新增情报源”添加 OTX、MISP、URLHaus 等数据源。</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function toggleEditSource(sourceId) {
+    const panel = document.getElementById(`edit-source-${sourceId}`);
+
+    if (!panel) {
+      return;
+    }
+
+    panel.classList.toggle("hidden");
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,927 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<div id="global-message" class="hidden"></div>
+
+<section class="portal-hero portal-hero-compact">
+  <div class="portal-home-head">
+    <div class="portal-home-logo-line">Threat Intelligence Search Platform</div>
+    <div class="portal-title-cn portal-title-cn-home">开源威胁情报智能分级搜索平台</div>
+    <div class="portal-title-desc portal-title-desc-home">
+      支持 IPv4/IPv6、域名、URL、MD5/SHA1/SHA256、邮箱、文件名的单条查询、批量查询与多源聚合展示。
+    </div>
+  </div>
+
+  <div class="portal-search-center">
+    <div class="portal-mode-tabs portal-mode-tabs-home">
+      <button id="mode-single" class="portal-mode-btn active" type="button">单条查询</button>
+      <button id="mode-batch" class="portal-mode-btn" type="button">批量查询</button>
+    </div>
+
+    <div class="portal-search-main-card">
+      <div id="single-panel" class="portal-panel portal-panel-home">
+        <div class="portal-search-bar portal-search-bar-home">
+          <input
+            id="single-indicator"
+            class="portal-search-input portal-search-input-home"
+            type="text"
+            placeholder="请输入 IPv4/IPv6 / 域名 / URL / MD5/SHA1/SHA256 / 邮箱 / 文件名"
+          >
+          <button id="single-search-btn" class="portal-search-btn portal-search-btn-home" type="button">搜索</button>
+        </div>
+      </div>
+
+      <div id="batch-panel" class="portal-panel portal-panel-home hidden-mode">
+        <div class="portal-batch-wrap portal-batch-wrap-home">
+          <textarea
+            id="batch-indicators"
+            class="portal-batch-textarea portal-batch-textarea-home"
+            placeholder="每行输入一个指标，例如：
+8.8.8.8
+2001:4860:4860::8888
+example.com
+44d88612fea8a8f36de82e1278abb02f
+security-alert@test-mail.example
+invoice_2026.exe"
+          ></textarea>
+
+          <div class="portal-batch-actions portal-batch-actions-home">
+            <button id="batch-search-btn" class="portal-search-btn portal-search-btn-home" type="button">批量查询</button>
+            <button id="batch-clear-btn" class="portal-clear-btn" type="button">清空</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="portal-hot-grid portal-hot-grid-home">
+      <div class="portal-hot-block">
+        <div class="portal-hot-block-title">
+          情报热搜
+          <small>按全部查询记录统计</small>
+        </div>
+
+        <div id="hot-search-list" class="portal-hot-list portal-hot-list-home">
+          {% if hot_items %}
+            {% for item in hot_items %}
+            <button
+              class="portal-rank-item"
+              type="button"
+              data-sample="{{ item.indicator }}"
+              title="{{ item.indicator }}，累计查询 {{ item.search_count }} 次"
+            >
+              <span>{{ item.rank }}</span>
+              <strong>{{ item.indicator }}</strong>
+              <em>{{ item.search_count }} 次</em>
+            </button>
+            {% endfor %}
+          {% else %}
+            <button class="portal-rank-item" type="button" data-sample="8.8.8.8">
+              <span>1</span>
+              <strong>8.8.8.8</strong>
+              <em>示例</em>
+            </button>
+
+            <button class="portal-rank-item" type="button" data-sample="example.com">
+              <span>2</span>
+              <strong>example.com</strong>
+              <em>示例</em>
+            </button>
+
+            <button class="portal-rank-item" type="button" data-sample="44d88612fea8a8f36de82e1278abb02f">
+              <span>3</span>
+              <strong>示例 MD5</strong>
+              <em>示例</em>
+            </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="empty-state" class="portal-empty">
+  <div class="portal-empty-title">等待查询</div>
+  <div class="portal-empty-text">
+    请输入一个威胁指标后开始查询，系统将展示综合判定、关键摘要以及来源分析结果。
+  </div>
+</section>
+
+<section id="loading-state" class="hidden portal-query-loading">
+  <div class="portal-loading-card">
+    <div class="portal-loading-main">
+      <div class="portal-spinner"></div>
+      <div>
+        <div id="loading-title" class="portal-loading-title">正在查询威胁情报</div>
+        <div id="loading-text" class="portal-loading-text">
+          系统正在执行本地缓存检查与外部情报源聚合查询，请稍候。
+        </div>
+      </div>
+    </div>
+
+    <div class="portal-loading-steps">
+      <div class="portal-loading-step active">
+        <span>1</span>
+        <p>指标格式识别</p>
+      </div>
+      <div class="portal-loading-step active">
+        <span>2</span>
+        <p>本地缓存检索</p>
+      </div>
+      <div class="portal-loading-step active">
+        <span>3</span>
+        <p>外部情报聚合</p>
+      </div>
+      <div class="portal-loading-step active">
+        <span>4</span>
+        <p>综合风险判定</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="single-result-wrapper" class="hidden portal-result-section">
+  <div id="analysis-hero"></div>
+
+  <div id="single-summary-grid" class="portal-summary-grid"></div>
+
+  <div id="single-failed-sources" class="hidden"></div>
+
+  <div class="portal-result-card">
+    <div class="portal-section-title">来源分析结果</div>
+    <div id="single-result-list" class="portal-source-list"></div>
+  </div>
+</section>
+
+<section id="batch-result-wrapper" class="hidden portal-result-section">
+  <div class="portal-result-card">
+    <div class="portal-section-title">批量查询结果</div>
+    <div class="portal-section-subtitle">每个指标均展示综合判定、关键摘要和来源分析结果。</div>
+    <div id="batch-result-list" class="portal-batch-result-list"></div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+
+<script>
+  const singleInput = document.getElementById("single-indicator");
+  const singleSearchBtn = document.getElementById("single-search-btn");
+
+  const batchInput = document.getElementById("batch-indicators");
+  const batchSearchBtn = document.getElementById("batch-search-btn");
+  const batchClearBtn = document.getElementById("batch-clear-btn");
+
+  const modeSingle = document.getElementById("mode-single");
+  const modeBatch = document.getElementById("mode-batch");
+
+  const singlePanel = document.getElementById("single-panel");
+  const batchPanel = document.getElementById("batch-panel");
+
+  const emptyState = document.getElementById("empty-state");
+  const loadingState = document.getElementById("loading-state");
+  const loadingTitle = document.getElementById("loading-title");
+  const loadingText = document.getElementById("loading-text");
+
+  const singleResultWrapper = document.getElementById("single-result-wrapper");
+  const batchResultWrapper = document.getElementById("batch-result-wrapper");
+
+  const analysisHero = document.getElementById("analysis-hero");
+  const singleSummaryGrid = document.getElementById("single-summary-grid");
+  const singleResultList = document.getElementById("single-result-list");
+  const singleFailedSources = document.getElementById("single-failed-sources");
+
+  const batchResultList = document.getElementById("batch-result-list");
+
+  const globalMessage = document.getElementById("global-message");
+  const hotSearchList = document.getElementById("hot-search-list");
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+
+    return String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  }
+
+  function renderHotSearchItems(items) {
+    if (!hotSearchList) {
+      return;
+    }
+
+    if (!items || items.length === 0) {
+      hotSearchList.innerHTML = `
+        <button class="portal-rank-item" type="button" data-sample="8.8.8.8">
+          <span>1</span>
+          <strong>8.8.8.8</strong>
+          <em>示例</em>
+        </button>
+
+        <button class="portal-rank-item" type="button" data-sample="example.com">
+          <span>2</span>
+          <strong>example.com</strong>
+          <em>示例</em>
+        </button>
+
+        <button class="portal-rank-item" type="button" data-sample="44d88612fea8a8f36de82e1278abb02f">
+          <span>3</span>
+          <strong>示例 MD5</strong>
+          <em>示例</em>
+        </button>
+      `;
+
+      return;
+    }
+
+    hotSearchList.innerHTML = items.map(item => `
+      <button
+        class="portal-rank-item"
+        type="button"
+        data-sample="${escapeHtml(item.indicator)}"
+        title="${escapeHtml(item.indicator)}，累计查询 ${escapeHtml(item.search_count)} 次"
+      >
+        <span>${escapeHtml(item.rank)}</span>
+        <strong>${escapeHtml(item.indicator)}</strong>
+        <em>${escapeHtml(item.search_count)} 次</em>
+      </button>
+    `).join("");
+  }
+
+
+  async function refreshHotSearches() {
+    try {
+      const resp = await fetch("/api/hot-searches", {
+        method: "GET"
+      });
+
+      if (resp.status === 401) {
+        return;
+      }
+
+      if (!resp.ok) {
+        return;
+      }
+
+      const data = await resp.json();
+
+      renderHotSearchItems(data.items || []);
+
+    } catch (e) {
+      console.warn("热搜刷新失败", e);
+    }
+  }
+
+  function toLocalTimeText(value) {
+    if (!value) return "-";
+
+    let text = String(value).trim();
+
+    if (!text) return "-";
+
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(text)) {
+      text += "Z";
+    }
+
+    const d = new Date(text);
+
+    if (Number.isNaN(d.getTime())) {
+      return value;
+    }
+
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+
+    return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+  }
+
+  function getCurrentLocalTimeText() {
+    const d = new Date();
+
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+
+    return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+  }
+
+  function severityClass(severity) {
+    if (severity === "high") return "badge badge-danger";
+    if (severity === "medium") return "badge badge-warn";
+    if (severity === "low") return "badge badge-success";
+    return "badge badge-muted";
+  }
+
+  function sourceTag(cache) {
+    return cache ? "badge badge-cache" : "badge badge-external";
+  }
+
+  function severityLabel(severity, fallbackLabel) {
+    if (fallbackLabel) return fallbackLabel;
+    if (severity === "high") return "高危";
+    if (severity === "medium") return "中危";
+    if (severity === "low") return "低危";
+    return "未知";
+  }
+
+  function showMessage(type, text) {
+    globalMessage.className = type === "error" ? "alert alert-danger" : "alert alert-info";
+    globalMessage.textContent = text;
+  }
+
+  function hideMessage() {
+    globalMessage.className = "hidden";
+    globalMessage.textContent = "";
+  }
+
+  function showEmpty() {
+    emptyState.classList.remove("hidden");
+    loadingState.classList.add("hidden");
+    singleResultWrapper.classList.add("hidden");
+    batchResultWrapper.classList.add("hidden");
+  }
+
+  function hideEmpty() {
+    emptyState.classList.add("hidden");
+  }
+
+  function showLoading(mode, count) {
+    emptyState.classList.add("hidden");
+    singleResultWrapper.classList.add("hidden");
+    batchResultWrapper.classList.add("hidden");
+    loadingState.classList.remove("hidden");
+
+    if (mode === "batch") {
+      loadingTitle.textContent = "正在执行批量威胁情报查询";
+      loadingText.textContent = `系统正在处理 ${count} 个指标，将逐条完成格式识别、本地缓存检索和外部情报源聚合。`;
+    } else {
+      loadingTitle.textContent = "正在查询威胁情报";
+      loadingText.textContent = "系统正在执行指标格式识别、本地缓存检查与外部情报源聚合查询。";
+    }
+
+    loadingState.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
+
+  function hideLoading() {
+    loadingState.classList.add("hidden");
+  }
+
+  function clearSingle() {
+    analysisHero.innerHTML = "";
+    singleSummaryGrid.innerHTML = "";
+    singleResultList.innerHTML = "";
+    singleFailedSources.innerHTML = "";
+    singleFailedSources.className = "hidden";
+    singleResultWrapper.classList.add("hidden");
+  }
+
+  function clearBatch() {
+    batchResultList.innerHTML = "";
+    batchResultWrapper.classList.add("hidden");
+  }
+
+  function switchMode(mode) {
+    if (mode === "single") {
+      modeSingle.classList.add("active");
+      modeBatch.classList.remove("active");
+      singlePanel.classList.remove("hidden-mode");
+      batchPanel.classList.add("hidden-mode");
+    } else {
+      modeBatch.classList.add("active");
+      modeSingle.classList.remove("active");
+      batchPanel.classList.remove("hidden-mode");
+      singlePanel.classList.add("hidden-mode");
+    }
+
+    hideMessage();
+    hideLoading();
+    clearSingle();
+    clearBatch();
+    showEmpty();
+  }
+
+  function countSeverities(results) {
+    const counter = {
+      high: 0,
+      medium: 0,
+      low: 0,
+      unknown: 0
+    };
+
+    (results || []).forEach(item => {
+      const s = item.severity || "unknown";
+
+      if (counter[s] !== undefined) {
+        counter[s] += 1;
+      } else {
+        counter.unknown += 1;
+      }
+    });
+
+    return counter;
+  }
+
+  function renderAnalysisHero(data) {
+    const counts = countSeverities(data.results || []);
+    const sev = data.overall_severity || "unknown";
+
+    analysisHero.className = `portal-focus-banner-lite ${sev}`;
+
+    analysisHero.innerHTML = `
+      <div class="portal-focus-lite-main">
+        <div class="portal-focus-lite-indicator">${escapeHtml(data.indicator)}</div>
+        <div class="portal-focus-lite-meta">
+          类型：${escapeHtml(data.indicator_type)}
+          路径：${data.cache_hit ? "缓存命中" : "外部聚合查询"}
+          来源数：${Array.isArray(data.sources) ? data.sources.length : 0}
+          本次查询：${escapeHtml(data.query_time_display || "-")}
+        </div>
+      </div>
+
+      <div class="portal-focus-lite-right">
+        <div class="portal-focus-lite-label">综合判定</div>
+        <div class="portal-focus-lite-value">${escapeHtml(severityLabel(sev, data.overall_severity_label))}</div>
+      </div>
+
+      <div class="portal-focus-lite-stats">
+        <div class="portal-focus-lite-stat">
+          <span>高危</span>
+          <strong>${counts.high}</strong>
+        </div>
+
+        <div class="portal-focus-lite-stat">
+          <span>中危</span>
+          <strong>${counts.medium}</strong>
+        </div>
+
+        <div class="portal-focus-lite-stat">
+          <span>低危</span>
+          <strong>${counts.low}</strong>
+        </div>
+
+        <div class="portal-focus-lite-stat">
+          <span>未知</span>
+          <strong>${counts.unknown}</strong>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSingleSummary(data) {
+    const sources = Array.isArray(data.sources) ? data.sources : [];
+
+    singleSummaryGrid.innerHTML = `
+      <div class="portal-summary-box">
+        <div class="portal-summary-label">结果数量</div>
+        <div class="portal-summary-value">${escapeHtml(data.result_count)}</div>
+      </div>
+
+      <div class="portal-summary-box">
+        <div class="portal-summary-label">查询路径</div>
+        <div class="portal-summary-value">${data.cache_hit ? "缓存命中" : "外部聚合查询"}</div>
+      </div>
+
+      <div class="portal-summary-box portal-summary-box-wide">
+        <div class="portal-summary-label">来源列表</div>
+        <div class="portal-source-chip-list">
+          ${
+            sources.length
+              ? sources.map(s => `<span class="portal-source-chip">${escapeHtml(s)}</span>`).join("")
+              : `<span class="portal-source-chip">-</span>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderFailedSources(data) {
+    const failed = Array.isArray(data.failed_sources) ? data.failed_sources : [];
+
+    if (!failed.length) {
+      singleFailedSources.innerHTML = "";
+      singleFailedSources.className = "hidden";
+      return;
+    }
+
+    singleFailedSources.className = "portal-result-card";
+
+    singleFailedSources.innerHTML = `
+      <div class="portal-section-title">失败源提示</div>
+      <div class="portal-section-subtitle">
+        以下情报源本次查询未成功返回结果，不计入有效结果数。
+      </div>
+
+      <div class="portal-source-list">
+        ${
+          failed.map(item => `
+            <div class="portal-source-row">
+              <div class="portal-source-row-top">
+                <div class="portal-source-row-left">
+                  <div class="portal-source-row-name">
+                    ${escapeHtml(item.source_name || item.source_type || "unknown")}
+                  </div>
+                  <div class="portal-source-row-meta">
+                    类型：${escapeHtml(item.source_type || "-")}
+                  </div>
+                </div>
+
+                <div class="portal-source-row-tags">
+                  <span class="badge badge-muted">失败</span>
+                </div>
+              </div>
+
+              <div class="portal-source-row-summary">${escapeHtml(item.error || "未知错误")}</div>
+            </div>
+          `).join("")
+        }
+      </div>
+    `;
+  }
+
+  function renderSourceRows(results, prefix = "src") {
+    if (!results || results.length === 0) {
+      return `<div class="empty-inline">当前未获取到有效来源结果。</div>`;
+    }
+
+    return results.map((item, idx) => {
+      const rawJson = JSON.stringify(item.raw_json || {}, null, 2);
+      const rawId = `${prefix}-raw-json-${idx}`;
+
+      return `
+        <div class="portal-source-row">
+          <div class="portal-source-row-top">
+            <div class="portal-source-row-left">
+              <div class="portal-source-row-name">${escapeHtml(item.source_name)}</div>
+
+              <div class="portal-source-row-meta">
+                类型：${escapeHtml(item.indicator_type)}
+                ${item.cache ? "缓存入库" : "实时获取"}：${escapeHtml(toLocalTimeText(item.fetched_at))}
+              </div>
+            </div>
+
+            <div class="portal-source-row-tags">
+              <span class="${severityClass(item.severity)}">
+                ${escapeHtml(severityLabel(item.severity))}
+              </span>
+
+              <span class="${sourceTag(item.cache)}">
+                ${item.cache ? "缓存" : "外部源"}
+              </span>
+            </div>
+          </div>
+
+          <div class="portal-source-row-summary">${escapeHtml(item.summary || "-")}</div>
+
+          <details class="portal-source-row-details">
+            <summary>查看详情</summary>
+
+            <div class="portal-source-row-detail-meta">
+              过期：${escapeHtml(toLocalTimeText(item.expires_at))}
+            </div>
+
+            <pre class="code-block" id="${rawId}">${escapeHtml(rawJson)}</pre>
+          </details>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSingleResults(data) {
+    singleResultList.innerHTML = renderSourceRows(data.results || [], "single");
+    renderFailedSources(data);
+  }
+
+  function renderBatchItem(item, index) {
+    const sev = item.overall_severity || "unknown";
+    const sources = Array.isArray(item.sources) ? item.sources : [];
+    const counts = countSeverities(item.results || []);
+    const failedSources = Array.isArray(item.failed_sources) ? item.failed_sources : [];
+
+    return `
+      <div class="portal-batch-item">
+        <div class="portal-batch-banner ${sev}">
+          <div class="portal-batch-banner-main">
+            <div class="portal-batch-indicator">${escapeHtml(item.indicator)}</div>
+            <div class="portal-batch-meta">
+              类型：${escapeHtml(item.indicator_type)}
+              路径：${item.cache_hit ? "缓存命中" : "外部聚合查询"}
+              来源数：${sources.length}
+              本次查询：${escapeHtml(item.query_time_display || "-")}
+            </div>
+          </div>
+
+          <div class="portal-batch-banner-side">
+            <div class="portal-batch-banner-label">综合判定</div>
+            <div class="portal-batch-banner-value">
+              ${escapeHtml(severityLabel(sev, item.overall_severity_label))}
+            </div>
+          </div>
+        </div>
+
+        <div class="portal-summary-grid portal-summary-grid-batch">
+          <div class="portal-summary-box">
+            <div class="portal-summary-label">结果数量</div>
+            <div class="portal-summary-value">${escapeHtml(item.result_count)}</div>
+          </div>
+
+          <div class="portal-summary-box">
+            <div class="portal-summary-label">查询路径</div>
+            <div class="portal-summary-value">${item.cache_hit ? "缓存命中" : "外部聚合查询"}</div>
+          </div>
+
+          <div class="portal-summary-box">
+            <div class="portal-summary-label">高危 / 中危 / 低危 / 未知</div>
+            <div class="portal-summary-value portal-mini-counts">
+              ${counts.high} / ${counts.medium} / ${counts.low} / ${counts.unknown}
+            </div>
+          </div>
+
+          <div class="portal-summary-box portal-summary-box-wide">
+            <div class="portal-summary-label">来源列表</div>
+            <div class="portal-source-chip-list">
+              ${
+                sources.length
+                  ? sources.map(s => `<span class="portal-source-chip">${escapeHtml(s)}</span>`).join("")
+                  : `<span class="portal-source-chip">-</span>`
+              }
+            </div>
+          </div>
+        </div>
+
+        ${
+          failedSources.length
+            ? `
+              <div class="portal-batch-source-wrap">
+                <div class="portal-batch-source-title">失败源提示</div>
+
+                <div class="portal-source-list">
+                  ${
+                    failedSources.map(failedItem => `
+                      <div class="portal-source-row">
+                        <div class="portal-source-row-top">
+                          <div class="portal-source-row-left">
+                            <div class="portal-source-row-name">
+                              ${escapeHtml(failedItem.source_name || failedItem.source_type || "unknown")}
+                            </div>
+
+                            <div class="portal-source-row-meta">
+                              类型：${escapeHtml(failedItem.source_type || "-")}
+                            </div>
+                          </div>
+
+                          <div class="portal-source-row-tags">
+                            <span class="badge badge-muted">失败</span>
+                          </div>
+                        </div>
+
+                        <div class="portal-source-row-summary">
+                          ${escapeHtml(failedItem.error || "未知错误")}
+                        </div>
+                      </div>
+                    `).join("")
+                  }
+                </div>
+              </div>
+            `
+            : ""
+        }
+
+        <div class="portal-batch-source-wrap">
+          <div class="portal-batch-source-title">来源分析结果</div>
+          <div class="portal-source-list">
+            ${renderSourceRows(item.results || [], `batch-${index}`)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBatchResults(items) {
+    if (!items || items.length === 0) {
+      batchResultList.innerHTML = `<div class="empty-inline">暂无批量查询结果。</div>`;
+      return;
+    }
+
+    batchResultList.innerHTML = items.map((item, index) => renderBatchItem(item, index)).join("");
+  }
+
+  async function doSingleSearch() {
+    hideMessage();
+    clearSingle();
+    clearBatch();
+
+    const indicator = singleInput.value.trim();
+
+    if (!indicator) {
+      showMessage("error", "请输入要查询的指标。");
+      return;
+    }
+
+    singleSearchBtn.disabled = true;
+    singleSearchBtn.textContent = "搜索中...";
+
+    showLoading("single", 1);
+
+    try {
+      const resp = await fetch("/api/search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          indicator
+        })
+      });
+
+      if (resp.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
+      const data = await resp.json();
+      data.query_time_display = getCurrentLocalTimeText();
+
+      if (!resp.ok) {
+        hideLoading();
+        showEmpty();
+        showMessage("error", data.detail || "查询失败");
+        return;
+      }
+
+      hideLoading();
+      hideEmpty();
+
+      singleResultWrapper.classList.remove("hidden");
+
+      renderAnalysisHero(data);
+      renderSingleSummary(data);
+      renderSingleResults(data);
+
+      refreshHotSearches();
+
+      singleResultWrapper.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+    } catch (e) {
+      hideLoading();
+      showEmpty();
+      showMessage("error", "请求失败，请检查后端服务状态。");
+    } finally {
+      singleSearchBtn.disabled = false;
+      singleSearchBtn.textContent = "搜索";
+    }
+  }
+
+  async function doBatchSearch() {
+    hideMessage();
+    clearSingle();
+    clearBatch();
+
+    const indicators = batchInput.value
+      .split("\n")
+      .map(v => v.trim())
+      .filter(Boolean);
+
+    if (indicators.length === 0) {
+      showMessage("error", "请输入批量查询内容，每行一个指标。");
+      return;
+    }
+
+    batchSearchBtn.disabled = true;
+    batchSearchBtn.textContent = "查询中...";
+
+    showLoading("batch", indicators.length);
+
+    try {
+      const resp = await fetch("/api/batch-search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          indicators
+        })
+      });
+
+      if (resp.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
+      const data = await resp.json();
+      const batchQueryTimeDisplay = getCurrentLocalTimeText();
+
+      if (Array.isArray(data.items)) {
+        data.items = data.items.map(item => ({
+          ...item,
+          query_time_display: batchQueryTimeDisplay
+        }));
+      }
+
+      if (!resp.ok) {
+        hideLoading();
+        showEmpty();
+        showMessage("error", data.detail || "批量查询失败");
+        return;
+      }
+
+      hideLoading();
+      hideEmpty();
+
+      batchResultWrapper.classList.remove("hidden");
+      renderBatchResults(data.items || []);
+
+      refreshHotSearches();
+
+      batchResultWrapper.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+    } catch (e) {
+      hideLoading();
+      showEmpty();
+      showMessage("error", "批量请求失败，请检查后端服务状态。");
+    } finally {
+      batchSearchBtn.disabled = false;
+      batchSearchBtn.textContent = "批量查询";
+    }
+  }
+
+  modeSingle.addEventListener("click", () => switchMode("single"));
+  modeBatch.addEventListener("click", () => switchMode("batch"));
+
+  singleSearchBtn.addEventListener("click", doSingleSearch);
+  batchSearchBtn.addEventListener("click", doBatchSearch);
+
+  batchClearBtn.addEventListener("click", () => {
+    batchInput.value = "";
+    clearBatch();
+    hideLoading();
+    showEmpty();
+    hideMessage();
+  });
+
+  if (hotSearchList) {
+    hotSearchList.addEventListener("click", event => {
+      const btn = event.target.closest(".portal-rank-item");
+
+      if (!btn) {
+        return;
+      }
+
+      singleInput.value = btn.dataset.sample || "";
+      switchMode("single");
+      singleInput.focus();
+    });
+  }
+
+  singleInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      doSingleSearch();
+    }
+  });
+
+  function autoRunSearchFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const indicator = params.get("indicator");
+  const autoSearch = params.get("auto_search");
+
+  if (!indicator || autoSearch !== "1") {
+    showEmpty();
+    return;
+  }
+
+  switchMode("single");
+
+  singleInput.value = indicator;
+
+  setTimeout(() => {
+    doSingleSearch();
+
+    const cleanUrl = window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }, 180);
+  }
+
+autoRunSearchFromUrl();
+</script>
+
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}审计日志 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="console-v2-page">
+  <div class="console-v2-hero">
+    <div>
+      <div class="console-v2-kicker">Audit Log Center</div>
+      <h1>审计日志</h1>
+      <p>记录平台关键操作，包括登录、退出、单条查询、批量查询、情报源配置、用户管理等行为。</p>
+    </div>
+
+    <div class="console-v2-hero-actions">
+      <a href="/" class="console-v2-btn console-v2-btn-light">返回首页</a>
+      <a href="/admin/users" class="console-v2-btn console-v2-btn-primary">用户管理</a>
+    </div>
+  </div>
+
+  <div class="console-v2-stats">
+    <div class="console-v2-stat">
+      <span>最近日志数</span>
+      <strong>{{ total if total is defined else logs|length }}</strong>
+      <p>当前分页范围内的日志总量</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>涉及用户</span>
+      <strong>{% if user_map %}{{ user_map|length }}{% else %}0{% endif %}</strong>
+      <p>本页涉及的平台账号</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>最近动作</span>
+      <strong>{% if logs and logs|length > 0 %}{{ logs[0].action }}{% else %}-{% endif %}</strong>
+      <p>最新一条审计动作</p>
+    </div>
+  </div>
+
+  <div class="console-v2-list-card">
+    <div class="console-v2-list-head">
+      <div>
+        <h2>审计记录</h2>
+        <p>每页展示 20 条，按时间倒序显示，支持查看动作类型、详细内容和本地时间。</p>
+      </div>
+    </div>
+
+    {% if logs %}
+    <div class="console-v2-table-wrap">
+      <table class="console-v2-table">
+        <thead>
+          <tr>
+            <th>序号</th>
+            <th>操作用户</th>
+            <th>动作</th>
+            <th>详情</th>
+            <th>时间</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>
+              <span class="console-v2-id">
+                #{{ log.display_index if log.display_index is defined else ((page - 1) * per_page + loop.index if page is defined and per_page is defined else loop.index) }}
+              </span>
+            </td>
+
+            <td>
+              <div class="console-v2-user-mini">
+                <div class="console-v2-user-avatar">
+                  {{ (user_map.get(log.user_id, "-") if user_map else "-")[:1]|upper }}
+                </div>
+                <strong>{{ user_map.get(log.user_id, "-") if user_map else "-" }}</strong>
+              </div>
+            </td>
+
+            <td>
+              <span class="console-v2-badge console-v2-badge-info">{{ log.action }}</span>
+            </td>
+
+            <td>
+              <div class="console-v2-detail-text">{{ log.detail or "-" }}</div>
+            </td>
+
+            <td>
+              <span class="console-v2-time">{{ log.created_at_display if log.created_at_display is defined else log.created_at }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_pages is defined and total_pages > 1 %}
+    <div class="console-v2-pagination">
+      <div>第 {{ page }} / {{ total_pages }} 页，共 {{ total }} 条</div>
+
+      <div class="console-v2-page-actions">
+        <a href="/admin/audit-logs?page=1" class="console-v2-page-btn">首页</a>
+
+        {% if has_prev %}
+        <a href="/admin/audit-logs?page={{ prev_page }}" class="console-v2-page-btn">上一页</a>
+        {% else %}
+        <span class="console-v2-page-btn disabled">上一页</span>
+        {% endif %}
+
+        <span class="console-v2-page-current">{{ page }}</span>
+
+        {% if has_next %}
+        <a href="/admin/audit-logs?page={{ next_page }}" class="console-v2-page-btn">下一页</a>
+        {% else %}
+        <span class="console-v2-page-btn disabled">下一页</span>
+        {% endif %}
+
+        <a href="/admin/audit-logs?page={{ total_pages }}" class="console-v2-page-btn">末页</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="console-v2-empty">
+      <strong>当前暂无审计日志记录</strong>
+      <p>用户登录、查询、后台管理等操作发生后会自动写入审计日志。</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}历史详情 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="console-v2-page">
+  <div class="console-v2-hero">
+    <div>
+      <div class="console-v2-kicker">Query Snapshot Detail</div>
+      <h1>历史记录详情</h1>
+      <p>展示该次威胁指标查询保存的结果快照，包括综合判定、命中来源、结果摘要与原始 JSON。</p>
+    </div>
+
+    <div class="console-v2-hero-actions">
+      <a href="/history" class="console-v2-btn console-v2-btn-light">返回查询历史</a>
+      <a href="/?indicator={{ history.query_text | urlencode }}&auto_search=1" class="console-v2-btn console-v2-btn-primary">
+        重新查询
+      </a>
+    </div>
+  </div>
+
+  <div class="console-v2-focus-card {{ history.overall_severity or 'unknown' }}">
+    <div>
+      <div class="console-v2-focus-label">查询内容</div>
+      <div class="console-v2-focus-value">{{ history.query_text }}</div>
+      <div class="console-v2-focus-meta">
+        类型：{{ history.query_type }}
+        查询时间：{{ history.queried_at_display }}
+        来源数：{{ history.source_count }}
+      </div>
+    </div>
+
+    <div class="console-v2-focus-result">
+      <span>综合判定</span>
+      <strong>
+        {% if history.overall_severity == 'high' %}
+        高危
+        {% elif history.overall_severity == 'medium' %}
+        中危
+        {% elif history.overall_severity == 'low' %}
+        低危
+        {% else %}
+        未知
+        {% endif %}
+      </strong>
+    </div>
+  </div>
+
+  <div class="console-v2-stats">
+    <div class="console-v2-stat">
+      <span>结果数量</span>
+      <strong>{{ history.result_count }}</strong>
+      <p>当次查询返回结果数</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>缓存命中</span>
+      <strong>{{ "是" if history.cache_hit else "否" }}</strong>
+      <p>是否优先命中本地缓存</p>
+    </div>
+
+    <div class="console-v2-stat">
+      <span>指标类型</span>
+      <strong>{{ history.query_type }}</strong>
+      <p>系统识别的 IOC 类型</p>
+    </div>
+  </div>
+
+  <div class="console-v2-list-card">
+    <div class="console-v2-list-head">
+      <div>
+        <h2>来源摘要</h2>
+        <p>本次查询涉及的威胁情报源列表。</p>
+      </div>
+    </div>
+
+    <div class="console-v2-chip-panel">
+      {% if snapshot.get("sources", []) %}
+        {% for src in snapshot.get("sources", []) %}
+        <span class="console-v2-source-chip">{{ src }}</span>
+        {% endfor %}
+      {% else %}
+        <span class="console-v2-source-chip">暂无来源信息</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="console-v2-list-card">
+    <div class="console-v2-list-head">
+      <div>
+        <h2>来源分析结果</h2>
+        <p>逐个展示当次查询返回的来源结论、摘要信息和原始 JSON。</p>
+      </div>
+    </div>
+
+    {% if results %}
+    <div class="console-v2-result-list">
+      {% for item in results %}
+      <div class="console-v2-result-item">
+        <div class="console-v2-result-top">
+          <div>
+            <div class="console-v2-result-name">{{ item.source_name }}</div>
+            <div class="console-v2-result-meta">
+              类型：{{ item.indicator_type }}
+              获取：{{ item.fetched_at_display or "-" }}
+              过期：{{ item.expires_at_display or "-" }}
+            </div>
+          </div>
+
+          <div class="console-v2-result-tags">
+            {% if item.severity == 'high' %}
+            <span class="console-v2-badge console-v2-badge-danger">高危</span>
+            {% elif item.severity == 'medium' %}
+            <span class="console-v2-badge console-v2-badge-warn">中危</span>
+            {% elif item.severity == 'low' %}
+            <span class="console-v2-badge console-v2-badge-success">低危</span>
+            {% else %}
+            <span class="console-v2-badge console-v2-badge-muted">未知</span>
+            {% endif %}
+
+            <span class="console-v2-badge console-v2-badge-info">
+              {{ "缓存" if item.cache_hit or item.cache else "外部源" }}
+            </span>
+          </div>
+        </div>
+
+        <div class="console-v2-result-summary">{{ item.summary or "-" }}</div>
+
+        <details class="console-v2-json-box">
+          <summary>查看原始 JSON</summary>
+          <pre>{{ item.raw_json_pretty }}</pre>
+        </details>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="console-v2-empty">
+      <strong>暂无来源详情</strong>
+      <p>该历史记录没有保存可展示的来源分析结果。</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}

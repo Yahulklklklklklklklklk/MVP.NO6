@@ -1,0 +1,102 @@
+{% set current_path = request.url.path %}
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>{% block title %}开源威胁情报智能分级搜索平台{% endblock %}</title>
+
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="/" class="site-brand">
+        <div class="site-logo">TI</div>
+
+        <div class="site-brand-text">
+          <div class="site-brand-title">威胁情报搜索平台</div>
+          <div class="site-brand-subtitle">Threat Intelligence Search</div>
+        </div>
+      </a>
+
+      <nav class="site-nav">
+        <a
+          href="/"
+          class="{% if current_path == '/' %}active{% endif %}"
+        >
+          首页
+        </a>
+
+        {% if user %}
+        <a
+          href="/history"
+          class="{% if current_path.startswith('/history') %}active{% endif %}"
+        >
+          查询历史
+        </a>
+        {% endif %}
+
+        {% if user and user.role == "admin" %}
+        <a
+          href="/admin/sources"
+          class="{% if current_path.startswith('/admin/sources') %}active{% endif %}"
+        >
+          情报源管理
+        </a>
+
+        <a
+          href="/admin/users"
+          class="{% if current_path.startswith('/admin/users') %}active{% endif %}"
+        >
+          用户管理
+        </a>
+
+        <a
+          href="/admin/audit-logs"
+          class="{% if current_path.startswith('/admin/audit-logs') %}active{% endif %}"
+        >
+          审计日志
+        </a>
+        {% endif %}
+      </nav>
+
+      <div class="site-user-area">
+        {% if user %}
+        <div class="site-user-card">
+          <div class="site-user-avatar">
+            {{ user.username[:1]|upper }}
+          </div>
+
+          <div class="site-user-info">
+            <div class="site-user-name">{{ user.username }}</div>
+            <div class="site-user-role">
+              {% if user.role == "admin" %}
+              管理员
+              {% elif user.role == "analyst" %}
+              分析员
+              {% else %}
+              {{ user.role }}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <a href="/logout" class="site-logout-btn">退出</a>
+        {% else %}
+        <a href="/login" class="site-login-btn">登录</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="site-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="user-v2-page">
+  <div class="user-v2-hero">
+    <div>
+      <div class="user-v2-kicker">User & Permission Management</div>
+      <h1>用户管理</h1>
+      <p>统一维护平台用户、登录账号与角色权限，支持新增用户、编辑账号信息、调整角色和删除用户。</p>
+    </div>
+
+    <div class="user-v2-hero-actions">
+      <a href="/" class="user-v2-btn user-v2-btn-light">返回首页</a>
+      <a href="/admin/audit-logs" class="user-v2-btn user-v2-btn-primary">审计日志</a>
+    </div>
+  </div>
+
+  <div class="user-v2-stats">
+    <div class="user-v2-stat">
+      <span>用户总数</span>
+      <strong>{{ users|length if users else 0 }}</strong>
+      <p>当前平台账号数量</p>
+    </div>
+
+    <div class="user-v2-stat">
+      <span>管理员数</span>
+      <strong>{{ users | selectattr("role", "equalto", "admin") | list | length if users else 0 }}</strong>
+      <p>具备后台管理权限</p>
+    </div>
+
+    <div class="user-v2-stat">
+      <span>分析员数</span>
+      <strong>{{ users | selectattr("role", "equalto", "analyst") | list | length if users else 0 }}</strong>
+      <p>用于情报查询分析</p>
+    </div>
+  </div>
+
+  <details class="user-v2-add-card">
+    <summary>
+      <div>
+        <strong>新增用户</strong>
+        <span>创建新的平台账号，并为其分配管理员或分析员角色。</span>
+      </div>
+      <em>展开添加</em>
+    </summary>
+
+    <form class="user-v2-form" method="post" action="/admin/users/add" autocomplete="off">
+      <div class="user-v2-form-grid">
+        <div class="user-v2-form-row">
+          <label>用户名</label>
+          <input
+            type="text"
+            name="username"
+            placeholder="例如：admin2 / analyst01"
+            autocomplete="off"
+            required
+          >
+        </div>
+
+        <div class="user-v2-form-row">
+          <label>密码</label>
+          <input
+            type="password"
+            name="password"
+            placeholder="请输入登录密码"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+
+        <div class="user-v2-form-row">
+          <label>角色</label>
+          <select name="role" required>
+            <option value="analyst">analyst - 分析员</option>
+            <option value="admin">admin - 管理员</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="user-v2-form-actions">
+        <button type="submit" class="user-v2-btn user-v2-btn-primary">新增用户</button>
+      </div>
+    </form>
+  </details>
+
+  <div class="user-v2-list-card">
+    <div class="user-v2-list-head">
+      <div>
+        <h2>用户列表</h2>
+        <p>默认展示关键账号信息，点击“编辑”后展开完整修改表单。</p>
+      </div>
+    </div>
+
+    {% if users %}
+    <div class="user-v2-list">
+      {% for item in users %}
+      <div class="user-v2-item">
+        <div class="user-v2-item-main">
+          <div class="user-v2-item-top">
+            <div class="user-v2-title-wrap">
+              <div class="user-v2-avatar">{{ item.username[:1]|upper }}</div>
+
+              <div>
+                <div class="user-v2-name">{{ item.username }}</div>
+                <div class="user-v2-type">平台用户</div>
+              </div>
+            </div>
+
+            <div class="user-v2-top-right">
+              {% if item.role == "admin" %}
+              <span class="user-v2-badge user-v2-badge-danger">admin</span>
+              {% elif item.role == "analyst" %}
+              <span class="user-v2-badge user-v2-badge-info">analyst</span>
+              {% else %}
+              <span class="user-v2-badge user-v2-badge-muted">{{ item.role }}</span>
+              {% endif %}
+
+              <button type="button" class="user-v2-mini-btn user-v2-mini-normal" onclick="toggleEditUser('{{ item.id }}')">
+                编辑
+              </button>
+
+              <form method="post" action="/admin/users/{{ item.id }}/delete" onsubmit="return confirm('确认删除用户 {{ item.username }} 吗？');">
+                <button type="submit" class="user-v2-mini-btn user-v2-mini-danger">删除</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="user-v2-meta-line">
+            <span>#{{ item.id }}</span>
+            <span>用户名：{{ item.username }}</span>
+            <span>角色：{{ item.role }}</span>
+            <span>
+              创建时间：
+              {{ item.created_at_display if item.created_at_display is defined else item.created_at }}
+            </span>
+          </div>
+        </div>
+
+        <div id="edit-user-{{ item.id }}" class="user-v2-edit hidden">
+          <form class="user-v2-form" method="post" action="/admin/users/{{ item.id }}/update" autocomplete="off">
+            <div class="user-v2-form-grid">
+              <div class="user-v2-form-row">
+                <label>用户名</label>
+                <input
+                  type="text"
+                  name="username"
+                  value="{{ item.username }}"
+                  autocomplete="off"
+                  required
+                >
+              </div>
+
+              <div class="user-v2-form-row">
+                <label>新密码</label>
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="不修改则留空"
+                  autocomplete="new-password"
+                >
+              </div>
+
+              <div class="user-v2-form-row">
+                <label>角色</label>
+                <select name="role" required>
+                  <option value="admin" {% if item.role == "admin" %}selected{% endif %}>admin - 管理员</option>
+                  <option value="analyst" {% if item.role == "analyst" %}selected{% endif %}>analyst - 分析员</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="user-v2-form-actions">
+              <button type="submit" class="user-v2-btn user-v2-btn-primary">保存修改</button>
+              <button type="button" class="user-v2-btn user-v2-btn-ghost" onclick="toggleEditUser('{{ item.id }}')">取消</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="user-v2-empty">
+      <strong>当前暂无用户数据</strong>
+      <p>点击上方“新增用户”创建第一个分析员或管理员账号。</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function toggleEditUser(userId) {
+    const panel = document.getElementById(`edit-user-${userId}`);
+
+    if (!panel) {
+      return;
+    }
+
+    panel.classList.toggle("hidden");
+  }
+</script>
+{% endblock %}

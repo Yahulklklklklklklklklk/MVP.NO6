@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}登录 / 注册 - 开源威胁情报智能分级搜索平台{% endblock %}
+
+{% block content %}
+
+<section class="login-v3-page">
+  <div class="login-v3-card">
+    <div class="login-v3-left">
+      <div class="login-v3-logo">TI</div>
+
+      <div class="login-v3-kicker">Threat Intelligence Search</div>
+
+      <h1>开源威胁情报智能分级搜索平台</h1>
+
+      <p>
+        面向 IP、域名、URL、Hash、邮箱、文件名等威胁指标，提供本地优先检索、
+        多源情报聚合、风险分级、查询历史、情报源管理与审计追踪能力。
+      </p>
+
+      <div class="login-v3-feature-grid">
+        <div>
+          <strong>本地优先</strong>
+          <span>缓存命中快速返回</span>
+        </div>
+
+        <div>
+          <strong>多源聚合</strong>
+          <span>支持 OTX / MISP 等来源</span>
+        </div>
+
+        <div>
+          <strong>分级研判</strong>
+          <span>高危 / 中危 / 低危</span>
+        </div>
+
+        <div>
+          <strong>审计追踪</strong>
+          <span>记录关键操作行为</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="login-v3-right">
+      <div class="login-v3-form-head">
+        <h2>账号入口</h2>
+        <p>可以登录已有账号，也可以注册新的分析员账号。</p>
+      </div>
+
+      <div class="login-v3-tabs">
+        <button
+          id="login-tab-btn"
+          type="button"
+          class="login-v3-tab {% if mode != 'register' %}active{% endif %}"
+          onclick="switchLoginMode('login')"
+        >
+          登录
+        </button>
+
+        <button
+          id="register-tab-btn"
+          type="button"
+          class="login-v3-tab {% if mode == 'register' %}active{% endif %}"
+          onclick="switchLoginMode('register')"
+        >
+          注册
+        </button>
+      </div>
+
+      {% if error %}
+      <div class="login-v3-error">{{ error }}</div>
+      {% endif %}
+
+      {% if success %}
+      <div class="login-v3-success">{{ success }}</div>
+      {% endif %}
+
+      <form
+        id="login-form"
+        class="login-v3-form {% if mode == 'register' %}hidden{% endif %}"
+        method="post"
+        action="/login"
+      >
+        <div class="login-v3-form-row">
+          <label>用户名</label>
+          <input
+            type="text"
+            name="username"
+            placeholder="请输入用户名"
+            autocomplete="username"
+            required
+          >
+        </div>
+
+        <div class="login-v3-form-row">
+          <label>密码</label>
+          <input
+            type="password"
+            name="password"
+            placeholder="请输入密码"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <button type="submit" class="login-v3-submit">登录系统</button>
+
+        <div class="login-v3-switch-text">
+          还没有账号？
+          <button type="button" onclick="switchLoginMode('register')">立即注册</button>
+        </div>
+      </form>
+
+      <form
+        id="register-form"
+        class="login-v3-form {% if mode != 'register' %}hidden{% endif %}"
+        method="post"
+        action="/register"
+      >
+        <div class="login-v3-form-row">
+          <label>用户名</label>
+          <input
+            type="text"
+            name="username"
+            placeholder="至少 3 位，例如 analyst01"
+            autocomplete="off"
+            required
+          >
+        </div>
+
+        <div class="login-v3-form-row">
+          <label>密码</label>
+          <input
+            type="password"
+            name="password"
+            placeholder="至少 6 位"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+
+        <div class="login-v3-form-row">
+          <label>确认密码</label>
+          <input
+            type="password"
+            name="password_confirm"
+            placeholder="请再次输入密码"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+
+        <button type="submit" class="login-v3-submit">注册并进入系统</button>
+
+        <div class="login-v3-switch-text">
+          已有账号？
+          <button type="button" onclick="switchLoginMode('login')">返回登录</button>
+        </div>
+
+        <div class="login-v3-tip">
+          新注册账号默认角色为 <strong>analyst 分析员</strong>。管理员账号仍由后台“用户管理”模块维护。
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function switchLoginMode(mode) {
+    const loginForm = document.getElementById("login-form");
+    const registerForm = document.getElementById("register-form");
+    const loginTab = document.getElementById("login-tab-btn");
+    const registerTab = document.getElementById("register-tab-btn");
+
+    if (mode === "register") {
+      loginForm.classList.add("hidden");
+      registerForm.classList.remove("hidden");
+
+      loginTab.classList.remove("active");
+      registerTab.classList.add("active");
+
+      window.history.replaceState({}, document.title, "/register");
+    } else {
+      registerForm.classList.add("hidden");
+      loginForm.classList.remove("hidden");
+
+      registerTab.classList.remove("active");
+      loginTab.classList.add("active");
+
+      window.history.replaceState({}, document.title, "/login");
+    }
+  }
+</script>
+{% endblock %}
