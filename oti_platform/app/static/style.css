@@ -4157,3 +4157,86 @@ body {
     padding: 34px 26px !important;
   }
 }
+
+/* =========================================================
+   查询历史长文本修复
+   防止超长 URL / Hash 撑破表格
+   ========================================================= */
+
+.console-v2-table {
+  table-layout: fixed;
+}
+
+/* 查询历史表格列宽控制 */
+.console-v2-table th:nth-child(1),
+.console-v2-table td:nth-child(1) {
+  width: 70px;
+}
+
+.console-v2-table th:nth-child(2),
+.console-v2-table td:nth-child(2) {
+  width: 42%;
+}
+
+.console-v2-table th:nth-child(3),
+.console-v2-table td:nth-child(3) {
+  width: 120px;
+}
+
+.console-v2-table th:nth-child(4),
+.console-v2-table td:nth-child(4) {
+  width: 90px;
+}
+
+.console-v2-table th:nth-child(5),
+.console-v2-table td:nth-child(5) {
+  width: 170px;
+}
+
+.console-v2-table th:nth-child(6),
+.console-v2-table td:nth-child(6) {
+  width: 120px;
+}
+
+/* 查询内容单元格允许收缩 */
+.console-v2-query-cell {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.console-v2-query-cell > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 查询内容最多显示两行，超出省略 */
+.console-v2-query-cell strong {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 950;
+  line-height: 1.45;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* “威胁指标查询”副标题保持正常 */
+.console-v2-query-cell span {
+  display: block;
+  margin-top: 4px;
+  color: #94a3b8;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 详情列也防止超长内容撑开 */
+.console-v2-detail-text {
+  max-width: 100%;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
